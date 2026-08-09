@@ -275,6 +275,7 @@ a {
   inset: 0;
   background-image: url('/satspath-hero.png');
   background-position: center center;
+  background-repeat: no-repeat;
   background-size: cover;
   filter: saturate(1.04) contrast(1.04) brightness(1.07);
   opacity: .96;
@@ -934,23 +935,78 @@ a {
   .security-grid article:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
 }
 
+@media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
+  .hero { min-height: max(100svh, 980px); }
+  .hero-image {
+    background-image: url('/satspath-hero-tablet.png');
+    background-position: center top;
+    opacity: .96;
+    transform: none;
+  }
+  .hero-vignette {
+    background:
+      linear-gradient(0deg, rgba(3,3,4,.68) 0%, rgba(3,3,4,.02) 28%, rgba(3,3,4,.03) 78%, rgba(3,3,4,.28) 100%),
+      linear-gradient(90deg, rgba(3,3,4,.2), transparent 50%, rgba(3,3,4,.08));
+  }
+  .laser-cta {
+    top: 34%;
+    right: 5%;
+    width: 52%;
+    min-width: 0;
+    min-height: 36%;
+    padding: 24px 28px;
+  }
+  .laser-cta::before,
+  .laser-cta::after { display: none; }
+  .laser-cta h1 { margin-top: 12px; font-size: clamp(2.65rem, 5.8vw, 3.9rem); }
+  .cta-lead { margin-top: 14px; font-size: .8rem; line-height: 1.45; }
+  .cta-alias { gap: 16px; margin-top: 15px; padding: 10px 0; }
+  .cta-alias strong { font-size: .9rem; }
+  .cta-explainer { margin-top: 10px; font-size: .66rem; line-height: 1.45; }
+  .cta-actions { margin-top: 13px; }
+  .cta-actions a { padding: 11px 12px; font-size: .68rem; }
+  .hero-proof { bottom: 26px; }
+}
+
 @media (max-width: 760px) {
   .signal-menu { top: 10px; width: calc(100vw - 20px); padding-left: 14px; }
   .signal-links > a:not(.signal-cta) { display: none; }
   .signal-links .signal-cta { padding-inline: 15px; }
   .scroll-meter { display: none; }
-  .hero { min-height: 890px; }
-  .hero-image { background-position: 44% center; opacity: .86; }
-  .hero-vignette { background: linear-gradient(0deg, #050506 0%, rgba(2,2,3,.06) 44%, rgba(2,2,3,.22) 100%), linear-gradient(90deg, rgba(2,2,3,.34), rgba(2,2,3,.04)); }
+  .hero { min-height: max(100svh, 820px); }
+  .hero-image {
+    background-image: url('/satspath-hero-mobile.png');
+    background-position: center top;
+    opacity: .94;
+    transform: none;
+  }
+  .hero-vignette {
+    background:
+      linear-gradient(0deg, rgba(3,3,4,.7) 0%, rgba(2,2,3,.01) 22%, rgba(2,2,3,.03) 80%, rgba(2,2,3,.3) 100%),
+      linear-gradient(90deg, rgba(2,2,3,.22), transparent 52%, rgba(2,2,3,.04));
+  }
   .hero::before { left: 20px; }
-  .laser-cta { top: 170px; right: 22px; width: calc(100% - 44px); min-width: 0; min-height: 620px; padding: 30px 26px; }
-  .laser-cta::before, .laser-cta::after { width: 34vw; }
-  .laser-cta h1 { font-size: clamp(3rem, 14vw, 4.25rem); }
-  .cta-lead { font-size: .88rem; }
-  .cta-alias { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .cta-actions { flex-direction: column; }
-  .cta-actions a { min-height: 46px; }
-  .hero-proof { left: 28px; bottom: 60px; }
+  .laser-cta {
+    top: 36%;
+    right: 7%;
+    left: 20%;
+    width: auto;
+    min-width: 0;
+    min-height: 52%;
+    padding: 20px 18px 18px;
+  }
+  .laser-cta::before,
+  .laser-cta::after { display: none; }
+  .laser-cta h1 { margin-top: 10px; font-size: clamp(2.2rem, 10.8vw, 2.9rem); line-height: .88; }
+  .cta-kicker { font-size: .42rem; letter-spacing: .13em; }
+  .cta-lead { margin-top: 12px; font-size: .71rem; line-height: 1.42; }
+  .cta-alias { align-items: flex-start; flex-direction: column; gap: 4px; margin-top: 12px; padding: 8px 0; }
+  .cta-alias span { font-size: .42rem; }
+  .cta-alias strong { font-size: .8rem; }
+  .cta-explainer { margin-top: 9px; font-size: .61rem; line-height: 1.42; }
+  .cta-actions { flex-direction: row; gap: 6px; margin-top: 11px; }
+  .cta-actions a { min-height: 38px; padding: 9px 10px; font-size: .59rem; }
+  .hero-proof { left: 20px; bottom: 18px; }
   .scroll-call { display: none; }
   .section-pad { padding: 105px 24px; }
   .friction h2, .how h2, .verify h2, .journal h2 { font-size: clamp(2.8rem, 13vw, 4.6rem); }
