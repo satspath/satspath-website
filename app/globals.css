@@ -1,6 +1,24 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: Geist;
+  src: url("../.vinext/fonts/geist-8ac0455e797f/geist-98bbbccb.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../.vinext/fonts/geist-mono-00e989178794/geist-mono-013b2f2f.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
+  --font-geist-sans: Geist;
+  --font-geist-mono: "Geist Mono";
   --ink: #050506;
   --ink-soft: #0c0c0f;
   --paper: #eeeae2;
@@ -273,7 +291,7 @@ a {
   position: absolute;
   z-index: -4;
   inset: 0;
-  background-image: url('/satspath-hero.png');
+  background-image: url('/satspath-hero.webp');
   background-position: center center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -938,7 +956,7 @@ a {
 @media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
   .hero { min-height: max(100svh, 980px); }
   .hero-image {
-    background-image: url('/satspath-hero-tablet.png');
+    background-image: url('/satspath-hero-tablet.webp');
     background-position: center top;
     opacity: .96;
     transform: none;
@@ -975,7 +993,7 @@ a {
   .scroll-meter { display: none; }
   .hero { min-height: max(100svh, 820px); }
   .hero-image {
-    background-image: url('/satspath-hero-mobile.png');
+    background-image: url('/satspath-hero-mobile.webp');
     background-position: center top;
     opacity: .94;
     transform: none;

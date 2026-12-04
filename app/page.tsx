@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const github = "https://github.com/Truja503/satspath";
+import { SOURCE_URL as github } from "../lib/site";
 const docs = {
   protocol: `${github}/blob/main/docs/protocol.md`,
   resolvers: `${github}/blob/main/docs/resolvers.md`,
@@ -219,13 +219,13 @@ export default function Home() {
         <div className="laser-cta">
           <div className="laser-corner laser-tl" />
           <div className="laser-corner laser-br" />
-          <span className="cta-kicker">SATSPATH / A BITCOIN IDENTITY LAYER</span>
+          <span className="cta-kicker">SATSPATH / BITCOIN PAYMENT DISCOVERY</span>
           <h1>
             ONE IDENTITY.<br />
             <em>EVERY PATH.</em>
           </h1>
           <p className="cta-lead">
-            Share one human-readable name. Let wallets discover a verified,
+            Share one human-readable Bitcoin identity. Let wallets discover a verified,
             compatible way to pay across the Bitcoin rails of today and tomorrow.
           </p>
           <div className="cta-alias">
