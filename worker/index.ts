@@ -1,6 +1,7 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
+import { guidePaths } from "../lib/guide-paths";
 import { SITE_URL } from "../lib/site";
 
 interface Env {
@@ -25,6 +26,15 @@ interface ExecutionContext {
 // To route SVGs through the optimizer (with security headers), set
 // dangerouslyAllowSVG: true in next.config.js and uncomment below:
 // const imageConfig: ImageConfig = { dangerouslyAllowSVG: true };
+
+const sitemapEntries = ["/", ...Object.values(guidePaths)]
+  .map((path) => `  <url><loc>${SITE_URL}${path}</loc></url>`)
+  .join("\n");
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${sitemapEntries}
+</urlset>
+`;
 
 const canonicalOrigin = new URL(SITE_URL);
 const productionHosts = new Set([canonicalOrigin.hostname, `www.${canonicalOrigin.hostname}`]);
@@ -79,8 +89,7 @@ function crawlerResponse(request: Request, url: URL): Response | undefined {
     });
   }
   if (url.pathname === "/sitemap.xml") {
-    return new Response(request.method === "HEAD" ? null :
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE_URL}/</loc></url></urlset>\n`, {
+    return new Response(request.method === "HEAD" ? null : sitemap, {
       headers: { ...headers, "Content-Type": "application/xml; charset=utf-8" },
     });
   }

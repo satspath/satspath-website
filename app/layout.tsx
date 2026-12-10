@@ -1,29 +1,10 @@
 import type { Metadata } from "next";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL } from "../lib/site";
+import { buildPageMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL } from "../lib/site";
 import "./globals.css";
-
-const title = "SatsPath | Bitcoin Payment Discovery and Routing";
-const socialImage = "/satspath-social.jpg";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title,
-  description: SITE_DESCRIPTION,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    url: "/",
-    siteName: SITE_NAME,
-    title,
-    description: SITE_DESCRIPTION,
-    images: [{ url: socialImage, width: 1200, height: 630, alt: "SatsPath Bitcoin payment network" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title,
-    description: SITE_DESCRIPTION,
-    images: [socialImage],
-  },
+  ...buildPageMetadata("SatsPath | Bitcoin Payment Discovery and Routing", SITE_DESCRIPTION, "/"),
   other: {
     "codex-preview": "development",
   },

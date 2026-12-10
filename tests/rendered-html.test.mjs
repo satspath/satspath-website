@@ -83,3 +83,35 @@ test("protects the preview API and accepts valid requests", async () => {
   assert.equal((await post("{")).status, 400);
   assert.equal((await post(JSON.stringify({ recipient: "bad@@example.com", amountSats: 42 }))).status, 400);
 });
+
+test("links each sitemap guide from the homepage and renders its own canonical URL", async () => {
+  const [home, sitemap] = await Promise.all([request("/"), request("/sitemap.xml")]);
+  const [homeHtml, sitemapXml] = await Promise.all([home.text(), sitemap.text()]);
+  const paths = [
+    "/guides/bitcoin-payment-identity",
+    "/guides/bitcoin-payment-discovery",
+    "/guides/lightning-onchain-ark-routing",
+  ];
+
+  for (const path of paths) {
+    assert.ok(homeHtml.includes(`href="${path}"`));
+    assert.ok(sitemapXml.includes(`<loc>${site}${path}</loc>`));
+    const response = await request(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-robots-tag"), null);
+    const html = await response.text();
+    assert.equal(html.match(/<link rel="canonical"[^>]*>/g)?.length, 1);
+    assert.ok(html.includes(`rel="canonical" href="${site}${path}"`));
+    assert.ok(html.includes(`property="og:url" content="${site}${path}"`));
+    assert.match(html, /<h1>[^<]+<\/h1>/);
+    assert.doesNotMatch(html, /<meta name="robots" content="[^"]*noindex/);
+    for (const related of paths.filter((item) => item !== path)) {
+      assert.ok(html.includes(`href="${related}"`));
+    }
+  }
+
+  assert.equal((await request("/guides/unknown")).status, 404);
+  const www = await request(paths[0], {}, "https://www.satspath.com");
+  assert.equal(www.status, 308);
+  assert.equal(www.headers.get("location"), site + paths[0]);
+});
