@@ -1,6 +1,24 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: Geist;
+  src: url("../.vinext/fonts/geist-8ac0455e797f/geist-98bbbccb.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../.vinext/fonts/geist-mono-00e989178794/geist-mono-013b2f2f.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
+  --font-geist-sans: Geist;
+  --font-geist-mono: "Geist Mono";
   --ink: #050506;
   --ink-soft: #0c0c0f;
   --paper: #eeeae2;
@@ -273,7 +291,7 @@ a {
   position: absolute;
   z-index: -4;
   inset: 0;
-  background-image: url('/satspath-hero.png');
+  background-image: url('/satspath-hero.webp');
   background-position: center center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -863,7 +881,6 @@ a {
   gap: 50px;
 }
 
-.journal h2 span { color: rgba(21,20,23,.38); }
 .journal-head > p { max-width: 360px; margin: 0 0 8px; color: rgba(21,20,23,.55); font-size: .87rem; line-height: 1.65; }
 
 .article-grid {
@@ -876,16 +893,15 @@ a {
 
 .article-grid a {
   position: relative;
-  min-height: 340px;
-  padding: 26px;
+  min-height: 240px;
+  padding: 26px 26px 64px;
   border-right: 1px solid rgba(21,20,23,.2);
   transition: color .25s ease, background .25s ease;
 }
 
 .article-grid a:last-child { border-right: 0; }
 .article-grid a:hover { color: var(--paper); background: #151417; }
-.article-meta { font-family: var(--font-geist-mono), monospace; font-size: .53rem; letter-spacing: .1em; opacity: .52; }
-.article-grid h3 { max-width: 300px; margin: 70px 0 14px; font-size: 1.58rem; letter-spacing: -.04em; line-height: 1.12; }
+.article-grid h3 { max-width: 300px; margin: 0 0 14px; font-size: 1.58rem; letter-spacing: -.04em; line-height: 1.12; }
 .article-grid p { max-width: 280px; margin: 0; color: rgba(21,20,23,.5); font-size: .74rem; line-height: 1.6; }
 .article-grid a:hover p { color: rgba(238,234,226,.55); }
 .article-grid i { position: absolute; bottom: 26px; font-size: .67rem; font-style: normal; font-weight: 650; }
@@ -938,7 +954,7 @@ a {
 @media (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
   .hero { min-height: max(100svh, 980px); }
   .hero-image {
-    background-image: url('/satspath-hero-tablet.png');
+    background-image: url('/satspath-hero-tablet.webp');
     background-position: center top;
     opacity: .96;
     transform: none;
@@ -975,7 +991,7 @@ a {
   .scroll-meter { display: none; }
   .hero { min-height: max(100svh, 820px); }
   .hero-image {
-    background-image: url('/satspath-hero-mobile.png');
+    background-image: url('/satspath-hero-mobile.webp');
     background-position: center top;
     opacity: .94;
     transform: none;
@@ -1052,9 +1068,8 @@ a {
   .verify-actions a { min-width: 0; }
   .journal-head { align-items: flex-start; flex-direction: column; }
   .article-grid { grid-template-columns: 1fr; margin-top: 60px; }
-  .article-grid a { min-height: 290px; border-right: 0; border-bottom: 1px solid rgba(21,20,23,.2); }
+  .article-grid a { min-height: 170px; border-right: 0; border-bottom: 1px solid rgba(21,20,23,.2); }
   .article-grid a:last-child { border-bottom: 0; }
-  .article-grid h3 { margin-top: 45px; }
   .final-call { min-height: 900px; padding-inline: 24px; }
   .final-call h2 { font-size: clamp(3.1rem, 15vw, 5rem); }
   .final-actions { flex-direction: column; width: 100%; }
@@ -1069,4 +1084,47 @@ a {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
   .intro { display: none; }
+}
+
+.guide-page {
+  max-width: 76ch;
+  margin-inline: auto;
+  padding: clamp(32px, 6vw, 88px) clamp(20px, 5vw, 48px);
+  color: var(--paper);
+}
+
+.guide-page a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.guide-page h1 {
+  margin: 2.5rem 0 1rem;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.guide-page h2 {
+  margin: 2rem 0 0.6rem;
+  font-size: clamp(1.2rem, 3vw, 1.55rem);
+}
+
+.guide-page p,
+.guide-page li {
+  line-height: 1.65;
+}
+
+.guide-page .guide-intro {
+  font-size: 1.2rem;
+}
+
+.guide-related {
+  margin-top: 3rem;
+  border-top: 1px solid currentColor;
+}
+
+.guide-related ul {
+  padding-left: 1.25rem;
 }

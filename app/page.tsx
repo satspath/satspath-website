@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const github = "https://github.com/Truja503/satspath";
+import { guidePaths } from "../lib/guide-paths";
+import { SOURCE_URL as github } from "../lib/site";
 const docs = {
   protocol: `${github}/blob/main/docs/protocol.md`,
-  resolvers: `${github}/blob/main/docs/resolvers.md`,
   threatModel: `${github}/blob/main/docs/threat_model.md`,
   implementations: `${github}/blob/main/docs/implementations.md`,
 };
@@ -198,7 +198,7 @@ export default function Home() {
         <div className="signal-links">
           <a href="#how">How it works</a>
           <a href="#verify">Verify</a>
-          <a href="#journal">Blog</a>
+          <a href="#journal">Guides</a>
           <a className="signal-cta" href={github} target="_blank" rel="noreferrer">
             Use SDK <span aria-hidden="true">↗</span>
           </a>
@@ -219,13 +219,13 @@ export default function Home() {
         <div className="laser-cta">
           <div className="laser-corner laser-tl" />
           <div className="laser-corner laser-br" />
-          <span className="cta-kicker">SATSPATH / A BITCOIN IDENTITY LAYER</span>
+          <span className="cta-kicker">SATSPATH / BITCOIN PAYMENT DISCOVERY</span>
           <h1>
             ONE IDENTITY.<br />
             <em>EVERY PATH.</em>
           </h1>
           <p className="cta-lead">
-            Share one human-readable name. Let wallets discover a verified,
+            Share one human-readable Bitcoin identity. Let wallets discover a verified,
             compatible way to pay across the Bitcoin rails of today and tomorrow.
           </p>
           <div className="cta-alias">
@@ -411,29 +411,25 @@ export default function Home() {
       <section className="journal section-pad" id="journal">
         <div className="journal-head">
           <div>
-            <p className="section-label">FIELD NOTES / BLOG</p>
-            <h2>The cryptographic truth,<br /><span>in public.</span></h2>
+            <h2>Bitcoin payment guides</h2>
           </div>
-          <p>Updates, protocol decisions and explanations for the people who want to look beneath the interface.</p>
+          <p>Learn how a readable Bitcoin identity lets wallets find, verify and choose a payment method.</p>
         </div>
         <div className="article-grid">
-          <a href={docs.protocol} target="_blank" rel="noreferrer">
-            <span className="article-meta">PROTOCOL</span>
-            <h3>Why signed payment profiles matter</h3>
-            <p>The trust boundary behind a human-readable Bitcoin identity.</p>
-            <i>Read note ↗</i>
+          <a href={guidePaths.identity}>
+            <h3>What is a Bitcoin payment identity?</h3>
+            <p>See what a signed profile contains and how a wallet can verify a readable name.</p>
+            <i>Read guide →</i>
           </a>
-          <a href={docs.resolvers} target="_blank" rel="noreferrer">
-            <span className="article-meta">RESOLUTION</span>
-            <h3>Discovery without one central registry</h3>
-            <p>How multiple transports can carry the same verifiable profile.</p>
-            <i>Read note ↗</i>
+          <a href={guidePaths.discovery}>
+            <h3>How Bitcoin payment discovery works</h3>
+            <p>Follow the lookup from a recipient name to verified payment instructions.</p>
+            <i>Read guide →</i>
           </a>
-          <a href={docs.threatModel} target="_blank" rel="noreferrer">
-            <span className="article-meta">SECURITY</span>
-            <h3>What SatsPath can—and cannot—protect</h3>
-            <p>A threat model is more useful than a promise. Read the current limits.</p>
-            <i>Read note ↗</i>
+          <a href={guidePaths.routing}>
+            <h3>Routing across Lightning, on-chain and Ark</h3>
+            <p>See how wallet compatibility, payment amount and fees shape the routing decision.</p>
+            <i>Read guide →</i>
           </a>
         </div>
       </section>

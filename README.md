@@ -2,7 +2,7 @@
 
 The public landing page for [SatsPath](https://github.com/Truja503/satspath): a transport-neutral Bitcoin payment discovery and routing protocol.
 
-**Live site:** https://satspath.rodrigodiazgt7.chatgpt.site
+**Canonical site:** https://satspath.com
 
 ## What this website explains
 
@@ -54,7 +54,7 @@ npm run build
 - `app/page.tsx` — landing-page content and interactions
 - `app/globals.css` — visual system, animation, and responsive layout
 - `app/api/route-decision/route.ts` — safe-preview route policy and fee lookup
-- `public/satspath-hero.png` — production hero artwork
+- `public/satspath-hero.webp` — production hero artwork
 
 ## Relationship to the protocol
 

@@ -1,28 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { buildPageMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL } from "../lib/site";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "SatsPath — One identity. Every Bitcoin path.",
-  description:
-    "A transport-neutral Bitcoin payment discovery and routing protocol. Share one identity and let wallets discover a compatible payment path.",
+  metadataBase: new URL(SITE_URL),
+  ...buildPageMetadata("SatsPath | Bitcoin Payment Discovery and Routing", SITE_DESCRIPTION, "/"),
   other: {
     "codex-preview": "development",
   },
-  icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
-  },
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE_NAME,
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
+  inLanguage: "en",
+  about: { "@type": "Thing", name: "SatsPath Bitcoin payment discovery protocol", url: SOURCE_URL },
 };
 
 export default function RootLayout({
@@ -32,7 +27,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>{children}</body>
+      <head>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+      </head>
+      <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
+        />
+        {children}
+      </body>
     </html>
   );
 }
