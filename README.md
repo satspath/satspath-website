@@ -1,6 +1,6 @@
 # SatsPath Website
 
-The public landing page for [SatsPath](https://github.com/Truja503/satspath): a transport-neutral Bitcoin payment discovery and routing protocol.
+The public landing page for [SatsPath](https://github.com/satspath/satspath): a transport-neutral Bitcoin payment discovery and routing protocol.
 
 **Canonical site:** https://satspath.com
 
@@ -10,11 +10,13 @@ SatsPath lets people share one human-readable Bitcoin identity while wallets dis
 
 The landing page includes:
 
-- a cinematic laser-network hero;
-- a simple explanation of the identity and routing model;
-- current, preview, and roadmap rail labels;
-- an interactive safe-preview route decision;
-- protocol, resolver, threat-model, and implementation links.
+- the hooded-figure artwork as the hero, recoloured to the brand orange, with the headline projected into its laser frame through a 3D entrance and a live mainnet pulse (block height and fee rate);
+- a 3D "map" that tilts upright on scroll: payment paths converge into one identity and fan out to the rail the policy picks;
+- exploded 3D layers that show the concrete artefact of each pipeline stage;
+- a scroll-lit manifesto and the five-stage resolve → verify → discover → route → hand-off pipeline;
+- an interactive safe-preview route console with a Three.js route explorer (loaded on demand) that lights the chosen rail, and shows which rails were considered and why;
+- rail statuses taken from the protocol repository's capability matrix;
+- protocol, threat-model, conformance and implementation links.
 
 ## Interactive route preview
 
@@ -54,10 +56,12 @@ npm run build
 - `app/page.tsx` — landing-page content and interactions
 - `app/globals.css` — visual system, animation, and responsive layout
 - `app/api/route-decision/route.ts` — safe-preview route policy and fee lookup
-- `public/satspath-hero.webp` — production hero artwork
+- `app/components/PathField.tsx` — the animated path map canvas
+- `app/components/RouteScene.tsx` — the 3D route explorer in the router demo
+- `app/api/network/route.ts` — read-only block height and fee pulse (mempool.space, cached 30 s)
 
 ## Relationship to the protocol
 
-This repository contains the website only. Protocol types, cryptography, resolvers, the Rust router, daemon, CLI, and SDK live in [Truja503/satspath](https://github.com/Truja503/satspath).
+This repository contains the website only. Protocol types, cryptography, resolvers, the Rust router, daemon, CLI, and SDK live in [satspath/satspath](https://github.com/satspath/satspath).
 
 > Hackathon software. Do not use the prototype with real funds.
