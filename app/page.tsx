@@ -1,26 +1,52 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { guidePaths } from "../lib/guide-paths";
 import { SOURCE_URL as github } from "../lib/site";
+import { PathField } from "./components/PathField";
+import { RouteScene } from "./components/RouteScene";
+import { Layers, Mark, Ticker, useParallax, useReveal, useScrollVar, useTilt, useTypeCycle } from "./components/ui";
+
 const docs = {
   protocol: `${github}/blob/main/docs/protocol.md`,
   threatModel: `${github}/blob/main/docs/threat_model.md`,
   implementations: `${github}/blob/main/docs/implementations.md`,
+  capabilities: `${github}/blob/main/docs/README.md`,
+  quickstart: `${github}/blob/main/docs/SDK_QUICKSTART.md`,
+  demo: `${github}/blob/main/examples/demo_flow.md`,
 };
 
+// Status labels follow the capability matrix in satspath/docs/README.md.
 const rails = [
-  { name: "LIGHTNING", status: "live" },
-  { name: "ON-CHAIN", status: "live" },
-  { name: "ARK", status: "preview" },
-  { name: "BOLT 12", status: "roadmap" },
-  { name: "CASHU", status: "roadmap" },
-  { name: "LIQUID", status: "roadmap" },
+  { name: "Lightning", status: "Implemented", tone: "on", uri: "BOLT11 · LNURL", note: "Invoice fetched and validated for payee key, network, amount and expiry before handoff." },
+  { name: "On-chain", status: "Implemented", tone: "on", uri: "bitcoin:<addr>?amount=", note: "Network-checked BIP-21 with multi-source fee consensus and exact 8-decimal amounts." },
+  { name: "Silent Payments", status: "Experimental", tone: "exp", uri: "bitcoin:[<addr>]?sp=", note: "Checked against all 28 official BIP-352 vector groups. Host wallet keeps the ECDH." },
+  { name: "Ark", status: "Preview", tone: "pre", uri: "bitcoin:?ark=<addr>", note: "BIP-321 receive with a pinned ASP key. Execution stays gated until live interop is proven." },
+  { name: "BOLT12", status: "Receive only", tone: "pre", uri: "bitcoin:?lno=<offer>", note: "Offers, blinded paths and TLV Merkle signatures parsed. Payment execution fails closed." },
+] as const;
+
+const transports = ["HTTPS well-known", "Nostr NIP-05", "BIP-353 DNSSEC", "Server-to-server"];
+
+const pipeline = [
+  { k: "Resolve", t: "A name goes in.", d: "alice@example.com is looked up across HTTPS, Nostr and BIP-353 DNS, with conflict and downgrade checks between sources.", m: "HTTPS / NOSTR / BIP-353 / S2S",
+    layers: ["https://example.com/.well-known", "nostr · NIP-05", "₿alice.user._bitcoin-payment"] },
+  { k: "Verify", t: "Signatures, not promises.", d: "The profile is checked against its identity key, its expiry and its inclusion in an append-only transparency log. Anything invalid yields no route.", m: "BIP-340 SCHNORR · RFC 6962",
+    layers: ["merkle inclusion ✓", "expires 2027-01-17 ✓", "schnorr sig ✓ valid"] },
+  { k: "Discover", t: "Every way to get paid.", d: "Lightning, BOLT12, on-chain, Silent Payments and Ark pointers are read from the signed profile, then filtered by what the sender’s wallet supports.", m: "CAPABILITY DESCRIPTORS",
+    layers: ["ark1qq4…x9h", "sp1qqw…3kz", "lnurl · alice@example.com"] },
+  { k: "Route", t: "Policy picks the path.", d: "Amount, live fee consensus and priority decide the rail. Thresholds are explicit and auditable, not a black box.", m: "MULTI-SOURCE FEE CONSENSUS",
+    layers: ["amount · 250,000 sats", "fee · 2 sat/vB ≤ 10", "→ on-chain"] },
+  { k: "Hand off", t: "Your wallet takes it from here.", d: "SatsPath emits a validated BIP-21 / BIP-321 URI or BOLT11 invoice. The host wallet confirms, signs and broadcasts.", m: "0 SPENDING KEYS HELD",
+    layers: ["wallet signs & broadcasts", "user confirms", "bitcoin:bc1q…?amount=0.0025"] },
 ];
 
+const aliases = ["alice@satspath.com", "₿maria@lightning.lat", "satoshi@example.org", "you@yourdomain.com"];
+
+type RailKey = "LIGHTNING" | "ON-CHAIN" | "ARK";
+
 type RouteDecision = {
-  rail: "LIGHTNING" | "ON-CHAIN" | "ARK";
+  rail: RailKey;
   reason: string;
   eta: string;
   amountSats: number;
@@ -28,131 +54,88 @@ type RouteDecision = {
   feeSource: "live" | "fallback" | "not-needed";
 };
 
-function NetworkCanvas() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+type Network = { height: number | null; fees: { fastest: number; hour: number; economy: number } | null; source: string };
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const context = canvas.getContext("2d");
-    if (!context) return;
+const presets = [21_000, 99_000, 250_000, 1_000_000];
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
-    let animation = 0;
-    let width = 0;
-    let height = 0;
-    const nodes = Array.from({ length: 34 }, (_, index) => ({
-      x: ((index * 83) % 997) / 997,
-      y: ((index * 157 + 61) % 991) / 991,
-      r: index % 7 === 0 ? 2.2 : 1.1,
-      pulse: (index % 11) / 11,
-    }));
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const scale = Math.min(window.devicePixelRatio || 1, 2);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.floor(width * scale);
-      canvas.height = Math.floor(height * scale);
-      context.setTransform(scale, 0, 0, scale, 0, 0);
-    };
-
-    const draw = () => {
-      context.clearRect(0, 0, width, height);
-      const time = reduced ? 0 : frame / 90;
-      for (let i = 0; i < nodes.length; i += 1) {
-        const a = nodes[i];
-        const ax = a.x * width;
-        const ay = a.y * height + Math.sin(time + a.pulse * 8) * 5;
-        for (let j = i + 1; j < nodes.length; j += 1) {
-          const b = nodes[j];
-          const bx = b.x * width;
-          const by = b.y * height + Math.sin(time + b.pulse * 8) * 5;
-          const distance = Math.hypot(ax - bx, ay - by);
-          if (distance < Math.min(width, height) * 0.23) {
-            context.beginPath();
-            context.moveTo(ax, ay);
-            context.lineTo(bx, by);
-            context.strokeStyle = `rgba(255, 39, 64, ${0.12 * (1 - distance / 260)})`;
-            context.lineWidth = 0.7;
-            context.stroke();
-          }
-        }
-        context.beginPath();
-        context.arc(ax, ay, a.r, 0, Math.PI * 2);
-        context.fillStyle = a.r > 2 ? "rgba(255,54,75,.78)" : "rgba(244,239,231,.28)";
-        context.fill();
-      }
-      frame += 1;
-      animation = requestAnimationFrame(draw);
-    };
-
-    resize();
-    window.addEventListener("resize", resize);
-    draw();
-    return () => {
-      window.removeEventListener("resize", resize);
-      cancelAnimationFrame(animation);
-    };
-  }, []);
-
-  return <canvas ref={canvasRef} className="network-canvas" aria-hidden="true" />;
-}
-
-function Intro({ onSkip }: { onSkip: () => void }) {
-  return (
-    <div className="intro" aria-label="SatsPath introduction">
-      <div className="intro-noise" />
-      <div className="intro-mark" aria-hidden="true">
-        <span className="intro-eye intro-eye-left" />
-        <span className="intro-eye intro-eye-right" />
-        <span className="intro-beam intro-beam-left" />
-        <span className="intro-beam intro-beam-right" />
-      </div>
-      <p className="intro-word">SATSPATH</p>
-      <p className="intro-sub">ONE IDENTITY. EVERY PATH.</p>
-      <button className="skip-intro" onClick={onSkip}>
-        Skip intro <span aria-hidden="true">↗</span>
-      </button>
-    </div>
+function considered(decision: RouteDecision) {
+  const fee = decision.feeRateSatVb;
+  const lines: { rail: string; verdict: string; chosen: boolean }[] = [];
+  lines.push(
+    decision.rail === "LIGHTNING"
+      ? { rail: "Lightning", verdict: "Under 100,000 sats — fastest and cheapest", chosen: true }
+      : { rail: "Lightning", verdict: "Over the 100,000 sat small-payment threshold", chosen: false },
   );
+  lines.push(
+    decision.rail === "LIGHTNING"
+      ? { rail: "On-chain", verdict: "Not evaluated — no fee lookup needed", chosen: false }
+      : decision.rail === "ON-CHAIN"
+        ? { rail: "On-chain", verdict: `${fee} sat/vB is within the 10 sat/vB limit`, chosen: true }
+        : { rail: "On-chain", verdict: `${fee} sat/vB exceeds the 10 sat/vB limit`, chosen: false },
+  );
+  lines.push(
+    decision.rail === "ARK"
+      ? { rail: "Ark", verdict: "Fallback while on-chain fees are high", chosen: true }
+      : { rail: "Ark", verdict: "Held in reserve as the fallback", chosen: false },
+  );
+  return lines;
 }
 
 export default function Home() {
-  const [showIntro, setShowIntro] = useState(true);
+  useReveal();
+  useTilt();
+  const heroRef = useParallax<HTMLElement>();
+  const mapRef = useScrollVar<HTMLElement>("--p");
+  const manifestoRef = useScrollVar<HTMLElement>("--p");
+  const pipelineRef = useScrollVar<HTMLElement>("--p");
+  const alias = useTypeCycle(aliases);
+
+  const [activeRail, setActiveRail] = useState(0);
+  const [network, setNetwork] = useState<Network | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+
   const [resolveState, setResolveState] = useState<"idle" | "resolving" | "resolved" | "error">("idle");
   const [recipient, setRecipient] = useState("rodrigo@satspath.dev");
   const [amount, setAmount] = useState("21,000 sats");
   const [decision, setDecision] = useState<RouteDecision | null>(null);
   const [resolveError, setResolveError] = useState("");
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [traceStep, setTraceStep] = useState(0);
 
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      const reducedTimer = window.setTimeout(() => setShowIntro(false), 0);
-      return () => window.clearTimeout(reducedTimer);
-    }
-    const timer = window.setTimeout(() => setShowIntro(false), 3200);
-    return () => window.clearTimeout(timer);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setActiveRail((r) => (r + 1) % rails.length), 2800);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    const update = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollProgress(max > 0 ? window.scrollY / max : 0);
+    let cancelled = false;
+    const load = () =>
+      fetch("/api/network")
+        .then((r) => r.json() as Promise<Network>)
+        .then((data) => !cancelled && setNetwork(data))
+        .catch(() => undefined);
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
     };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
   }, []);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const amountSats = Number(amount.replace(/[^0-9]/g, ""));
+  const policyPosition = Number.isFinite(amountSats) && amountSats > 0
+    ? Math.min(100, Math.max(0, ((Math.log10(amountSats) - 3) / 4) * 100))
+    : 0;
 
   const resolvePath = async () => {
     if (resolveState === "resolving") return;
-
-    const amountSats = Number(amount.replace(/[^0-9]/g, ""));
     if (!recipient.trim() || !recipient.includes("@")) {
       setResolveError("Enter a human-readable recipient such as name@domain.com.");
       setResolveState("error");
@@ -167,6 +150,8 @@ export default function Home() {
     setResolveState("resolving");
     setDecision(null);
     setResolveError("");
+    setTraceStep(0);
+    const steps = [260, 620, 980].map((ms, i) => window.setTimeout(() => setTraceStep(i + 1), ms));
 
     try {
       const [response] = await Promise.all([
@@ -175,281 +160,420 @@ export default function Home() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ recipient: recipient.trim(), amountSats }),
         }),
-        new Promise((resolve) => window.setTimeout(resolve, 900)),
+        new Promise((resolve) => window.setTimeout(resolve, 1200)),
       ]);
-      const payload = await response.json() as RouteDecision & { error?: string };
+      const payload = (await response.json()) as RouteDecision & { error?: string };
       if (!response.ok) throw new Error(payload.error || "The route could not be selected.");
       setDecision(payload);
       setResolveState("resolved");
     } catch (error) {
+      steps.forEach((s) => window.clearTimeout(s));
       setResolveError(error instanceof Error ? error.message : "The route could not be selected.");
       setResolveState("error");
     }
   };
 
+  const trace = [
+    "Load signed test profile",
+    "Verify BIP-340 signature & expiry",
+    amountSats >= 100_000 ? "Read live fee consensus" : "Check amount against policy",
+  ];
+
+  const manifesto =
+    "Lightning addresses. BOLT12 offers. Silent payments. Ark. Bitcoin keeps growing new rails — and every one asks the payer to know which to use. SatsPath asks one question instead: who are you paying?";
+
   return (
     <main>
-      {showIntro && <Intro onSkip={() => setShowIntro(false)} />}
+      <div className="grain" aria-hidden="true" />
 
-      <nav className="signal-menu" aria-label="Primary navigation">
-        <a className="mini-brand" href="#top" aria-label="SatsPath home">
-          <span className="brand-signal" /> SP
+      <header className={`nav${scrolled ? " is-scrolled" : ""}`}>
+        <a className="brand appear" style={{ "--d": "0.05s" } as React.CSSProperties} href="#top" aria-label="SatsPath home">
+          <Mark />
+          <span>SatsPath</span>
         </a>
-        <div className="signal-links">
-          <a href="#how">How it works</a>
+        <nav className="nav-links appear" style={{ "--d": "0.15s" } as React.CSSProperties} aria-label="Primary navigation">
+          <a href="#how">Protocol</a>
+          <a href="#router">Router</a>
+          <a href="#rails">Rails</a>
           <a href="#verify">Verify</a>
           <a href="#journal">Guides</a>
-          <a className="signal-cta" href={github} target="_blank" rel="noreferrer">
-            Use SDK <span aria-hidden="true">↗</span>
-          </a>
-        </div>
-      </nav>
-
-      <aside className="scroll-meter" aria-hidden="true">
-        <div className="meter-track">
-          <i style={{ height: `${Math.max(4, scrollProgress * 100)}%` }} />
-        </div>
-      </aside>
-
-      <section className="hero" id="top">
-        <div className="hero-image" aria-hidden="true" />
-        <NetworkCanvas />
-        <div className="hero-vignette" aria-hidden="true" />
-
-        <div className="laser-cta">
-          <div className="laser-corner laser-tl" />
-          <div className="laser-corner laser-br" />
-          <span className="cta-kicker">SATSPATH / BITCOIN PAYMENT DISCOVERY</span>
-          <h1>
-            ONE IDENTITY.<br />
-            <em>EVERY PATH.</em>
-          </h1>
-          <p className="cta-lead">
-            Share one human-readable Bitcoin identity. Let wallets discover a verified,
-            compatible way to pay across the Bitcoin rails of today and tomorrow.
-          </p>
-          <div className="cta-alias">
-            <span>YOUR BITCOIN IDENTITY</span>
-            <strong>you@yourdomain.com</strong>
-          </div>
-          <p className="cta-explainer">
-            Not a wallet. Not another rail. A signed map to Lightning, on-chain,
-            Ark and the payment paths still to come—without touching your funds.
-          </p>
-          <div className="cta-actions">
-            <a href="#how">See how it works <span aria-hidden="true">↓</span></a>
-            <a href={github} target="_blank" rel="noreferrer">Use SDK <span aria-hidden="true">↗</span></a>
-          </div>
-        </div>
-
-        <div className="hero-proof">
-          <span className="proof-dot" />
-          <p><strong>Open prototype</strong><br />Do not use with real funds</p>
-        </div>
-
-        <a className="scroll-call" href="#friction">
-          <span>SCROLL TO RESOLVE</span>
-          <i aria-hidden="true" />
+        </nav>
+        <a className="btn btn-light btn-sm appear" style={{ "--d": "0.25s" } as React.CSSProperties} href={github} target="_blank" rel="noreferrer">
+          Use the SDK <span className="btn-arrow" aria-hidden="true">↗</span>
         </a>
+      </header>
+
+      {/* ───────────────── HERO ───────────────── */}
+      <section className="hero" id="top" ref={heroRef}>
+        <div className="hero-stage">
+          <div className="hero-art" aria-hidden="true" />
+          <i className="hero-eye hero-eye-l" aria-hidden="true" />
+          <i className="hero-eye hero-eye-r" aria-hidden="true" />
+
+          <div className="hero-frame">
+            <span className="frame-scan" aria-hidden="true" />
+            <div className="frame-inner">
+              <div className="frame-top project" style={{ "--d": "0.9s" } as React.CSSProperties}>
+                <span className="frame-alias">
+                  <span className="dot" />
+                  <span>{alias}<i className="caret" aria-hidden="true" /></span>
+                </span>
+                <span className="eyebrow">Open protocol</span>
+              </div>
+              <h1>
+                <span className="line project" style={{ "--d": "1.05s" } as React.CSSProperties}>One name.</span>
+                <span className="line project" style={{ "--d": "1.2s" } as React.CSSProperties}><em>Every</em> path.</span>
+              </h1>
+              <p className="lede project" style={{ "--d": "1.38s" } as React.CSSProperties}>
+                Share one human-readable Bitcoin identity. SatsPath resolves it, verifies the signature
+                and hands your wallet the right rail — without ever touching your keys.
+              </p>
+              <div className="hero-actions project" style={{ "--d": "1.52s" } as React.CSSProperties}>
+                <a className="btn btn-light" href="#router">Try the router <span className="btn-arrow" aria-hidden="true">→</span></a>
+                <a className="btn btn-glass" href={docs.protocol} target="_blank" rel="noreferrer">Read the protocol <span aria-hidden="true">↗</span></a>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="hero-fade" aria-hidden="true" />
+
+        <div className="hero-strip appear" style={{ "--d": "1.8s" } as React.CSSProperties}>
+          <span><b>BIP-340</b> signed profiles</span>
+          <span><b>5</b> rails · <b>4</b> transports</span>
+          <span><b>0</b> spending keys held</span>
+          <span className="pulse">
+            <i className={network?.source === "live" ? "live" : ""} />
+            {network?.height ? (
+              <>Block <Ticker value={network.height.toLocaleString("en-US")} /> · <Ticker value={String(network.fees?.hour ?? "–")} /> sat/vB</>
+            ) : (
+              <>Bitcoin mainnet pulse</>
+            )}
+          </span>
+        </div>
       </section>
 
-      <section className="friction section-pad" id="friction">
-        <div className="laser-thread thread-a" aria-hidden="true" />
-        <p className="section-label">THE FRICTION</p>
-        <h2>
-          Bitcoin keeps evolving.<br />
-          <span>People shouldn&apos;t have to memorize it.</span>
-        </h2>
-        <div className="friction-grid">
-          <p className="lead-copy">
-            More rails can mean better speed, privacy and cost. But to most people,
-            more rails simply means more decisions—and more ways to get lost.
+      {/* ───────────────── MANIFESTO ───────────────── */}
+      <section className="manifesto" id="friction" ref={manifestoRef}>
+        <p className="label" data-reveal>[ 01 ] The friction</p>
+        <p className="manifesto-text" aria-label={manifesto}>
+          {manifesto.split(" ").map((word, i, all) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className={/^(who|paying\?)$/.test(word) ? "accent" : undefined}
+              style={{ "--w": i / all.length } as React.CSSProperties}
+            >
+              {word}{" "}
+            </span>
+          ))}
+        </p>
+        <div className="manifesto-foot" data-reveal>
+          <div><b>1</b><span>identity to share</span></div>
+          <div><b>∞</b><span>paths to discover</span></div>
+          <div><b>0</b><span>rails to memorize</span></div>
+        </div>
+      </section>
+
+      {/* ───────────────── MAP (3D) ───────────────── */}
+      <section className="map" id="map" ref={mapRef}>
+        <div className="section-head">
+          <p className="label" data-reveal>[ 02 ] The map</p>
+          <h2 data-reveal>Every path converges<br />on <em>one name.</em></h2>
+          <p className="muted" data-reveal>
+            Senders arrive from any wallet. SatsPath gathers them into one verified identity, then fans
+            out to whichever rail the receiver supports and the policy prefers — right now it is choosing{" "}
+            <b className="map-now">{rails[activeRail].name}</b>.
           </p>
-          <div className="friction-stats">
-            <div><b>ONE</b><span>identity to share</span></div>
-            <div><b>∞</b><span>payment paths to discover</span></div>
+        </div>
+        <div className="map-stage">
+          <div className="map-plane">
+            <PathField active={activeRail} rails={rails.length} />
+            <div className="field-identity">
+              <span className="eyebrow">Verified identity</span>
+              <strong>{alias}<i className="caret" aria-hidden="true" /></strong>
+            </div>
+            <ul className="field-rails" aria-label="Payment rails">
+              {rails.map((rail, index) => (
+                <li key={rail.name} className={index === activeRail ? "is-active" : ""} style={{ "--i": index } as React.CSSProperties}>
+                  <b>{rail.name}</b>
+                  <span className={`tag tag-${rail.tone}`}>{rail.status}</span>
+                </li>
+              ))}
+            </ul>
+            <span className="map-caption map-caption-l">Any sender · any wallet</span>
+            <span className="map-caption map-caption-r">Receiver’s rails</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────────── PIPELINE ───────────────── */}
+      <section className="pipeline" id="how" ref={pipelineRef}>
+        <div className="pipeline-head">
+          <p className="label" data-reveal>[ 03 ] The resolution</p>
+          <h2 data-reveal>Complex under the hood.<br /><em>One action</em> for humans.</h2>
+          <p className="muted" data-reveal>
+            Five deterministic stages between a name and a payment. Each one can fail closed — and
+            each one is open source.
+          </p>
+          <a className="link-arrow" href={docs.capabilities} target="_blank" rel="noreferrer" data-reveal>
+            Capability matrix <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <ol className="pipeline-steps">
+          <span className="pipeline-rail" aria-hidden="true"><i /></span>
+          {pipeline.map((step, i) => (
+            <li key={step.k} data-reveal="flip">
+              <span className="step-index">0{i + 1}</span>
+              <div>
+                <p className="step-key">{step.k}</p>
+                <h3>{step.t}</h3>
+                <p>{step.d}</p>
+                <code>{step.m}</code>
+              </div>
+              <Layers items={step.layers} />
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* ───────────────── ROUTER ───────────────── */}
+      <section className="router" id="router">
+        <div className="section-head">
+          <p className="label" data-reveal>[ 04 ] Path router</p>
+          <h2 data-reveal>Watch the policy <em>decide.</em></h2>
+          <p className="muted" data-reveal>
+            The same thresholds as <code>satspath-router</code>, running against live mempool fees.
+            Change the amount and route again.
+          </p>
+        </div>
+
+        <div className="console" data-reveal="rise">
+          <div className="console-top">
+            <span><Mark size={14} /> satspath / route-preview</span>
+            <span className="console-status"><i /> Reference policy</span>
+          </div>
+
+          <div className="console-body">
+            <div className="console-input">
+              <label>
+                <span className="label">Recipient</span>
+                <input value={recipient} onChange={(event) => setRecipient(event.target.value)} aria-label="Recipient identifier" autoComplete="off" spellCheck={false} />
+              </label>
+              <label>
+                <span className="label">Amount</span>
+                <input value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Payment amount" inputMode="numeric" autoComplete="off" />
+              </label>
+              <div className="chips" role="group" aria-label="Amount presets">
+                {presets.map((p) => (
+                  <button key={p} type="button" className={amountSats === p ? "is-on" : ""} onClick={() => setAmount(`${p.toLocaleString("en-US")} sats`)}>
+                    {p >= 1_000_000 ? "1M" : `${p / 1000}k`}
+                  </button>
+                ))}
+              </div>
+
+              <div className="policy-map" aria-hidden="true">
+                <div className="policy-track">
+                  <span className="zone zone-ln">Lightning</span>
+                  <span className="zone zone-oc">On-chain or Ark</span>
+                  <i className="policy-mark" style={{ left: "50%" }}><b>100k</b></i>
+                  <i className="policy-thumb" style={{ left: `${policyPosition}%` }} />
+                </div>
+                <div className="policy-scale"><span>1k</span><span>10k</span><span>100k</span><span>1M</span><span>10M</span></div>
+              </div>
+
+              <button className="btn btn-accent route-btn" onClick={resolvePath} disabled={resolveState === "resolving"}>
+                {resolveState === "resolving" ? "Routing…" : decision ? "Route again" : "Choose path"}
+                <span className="btn-arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+
+            <div className={`console-output state-${resolveState}`} aria-live="polite">
+              <RouteScene state={resolveState} rail={decision?.rail ?? null} />
+              {resolveState === "idle" && (
+                <div className="output-idle">
+                  <p>Pick an amount and let the policy choose.</p>
+                  <small>Drag across the scene · try 21k, then 250k sats</small>
+                </div>
+              )}
+
+              {resolveState === "resolving" && (
+                <ol className="trace">
+                  {trace.map((line, i) => (
+                    <li key={line} className={traceStep > i ? "done" : traceStep === i ? "run" : ""}>
+                      <i aria-hidden="true" />
+                      <span>{line}</span>
+                      <small>{traceStep > i ? "ok" : traceStep === i ? "…" : ""}</small>
+                    </li>
+                  ))}
+                </ol>
+              )}
+
+              {resolveState === "resolved" && decision && (
+                <div className="decision">
+                  <div className="decision-head">
+                    <span className="avatar">{recipient.trim().charAt(0).toUpperCase()}</span>
+                    <p><b>{recipient.trim().toLowerCase()}</b><small>test profile · Lightning + on-chain + Ark</small></p>
+                    <span className="tag tag-on">Signature valid</span>
+                  </div>
+                  <div className="decision-rail">
+                    <span className="label">Pay using</span>
+                    <strong>{decision.rail === "ON-CHAIN" ? "On-chain" : decision.rail === "ARK" ? "Ark" : "Lightning"}</strong>
+                    <span className="decision-meta">
+                      {decision.amountSats.toLocaleString("en-US")} sats · {decision.eta}
+                      {decision.feeRateSatVb !== null && <> · <Ticker value={String(decision.feeRateSatVb)} /> sat/vB</>}
+                    </span>
+                  </div>
+                  <ul className="considered">
+                    {considered(decision).map((c) => (
+                      <li key={c.rail} className={c.chosen ? "chosen" : ""}>
+                        <b>{c.rail}</b><span>{c.verdict}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="decision-reason">{decision.reason}</p>
+                  <div className="decision-tags">
+                    <span>Reference router</span>
+                    <span>{decision.feeSource === "live" ? "Live fees" : decision.feeSource === "fallback" ? "Safe fallback fees" : "No fee lookup needed"}</span>
+                  </div>
+                </div>
+              )}
+
+              {resolveState === "error" && (
+                <div className="route-error"><span className="tag tag-err">No route</span><p>{resolveError}</p></div>
+              )}
+            </div>
+          </div>
+          <p className="console-foot">
+            Interactive test profile. The route is computed from the current SatsPath reference policy and live network fees when needed.
+            It does not resolve a production identity, create an invoice or move funds.
+          </p>
+        </div>
+      </section>
+
+      {/* ───────────────── RAILS ───────────────── */}
+      <section className="rails" id="rails">
+        <div className="section-head">
+          <p className="label" data-reveal>[ 05 ] Rails</p>
+          <h2 data-reveal>Built to grow <em>with Bitcoin.</em></h2>
+          <p className="muted" data-reveal>
+            Every status below comes straight from the repository’s capability matrix. Nothing is
+            labeled finished before the tests say so.
+          </p>
+        </div>
+        <div className="bento">
+          {rails.map((rail, i) => (
+            <article key={rail.name} className={`cell cell-${i}`} data-reveal="flip" data-tilt="5" style={{ "--i": i } as React.CSSProperties}>
+              <div className="cell-top">
+                <span className="step-index">0{i + 1}</span>
+                <span className={`tag tag-${rail.tone}`}>{rail.status}</span>
+              </div>
+              <h3>{rail.name}</h3>
+              <p>{rail.note}</p>
+              <code>{rail.uri}</code>
+            </article>
+          ))}
+          <article className="cell cell-transport" data-reveal="flip" data-tilt="2" style={{ "--i": 5 } as React.CSSProperties}>
+            <div className="cell-top"><span className="step-index">∴</span><span className="tag">Transports</span></div>
+            <h3>One profile, any route in.</h3>
+            <ul>
+              {transports.map((t) => <li key={t}>{t}</li>)}
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      {/* ───────────────── VERIFY ───────────────── */}
+      <section className="verify" id="verify">
+        <div className="verify-copy">
+          <p className="label" data-reveal>[ 06 ] The proof</p>
+          <h2 className="verify-title" data-reveal>Don&apos;t trust.<br /><em>Verify.</em></h2>
+          <p className="muted" data-reveal>
+            Simplicity without verifiability is just another black box. The protocol, its threat
+            model and its current limits are open for inspection — including what isn&apos;t done yet.
+          </p>
+          <div className="audit" data-reveal>
+            <span className="tag tag-exp">Audit status</span>
+            <p>Internal test suites and adversarial simulations pass. No independent third-party audit yet — do not use with real funds.</p>
+          </div>
+          <div className="verify-actions" data-reveal>
+            <a className="btn btn-light" href={docs.protocol} target="_blank" rel="noreferrer">Read the protocol <span aria-hidden="true">↗</span></a>
+            <a className="btn btn-glass" href={docs.threatModel} target="_blank" rel="noreferrer">Inspect the threat model <span aria-hidden="true">↗</span></a>
           </div>
         </div>
 
-        <div className="rail-field" aria-label="Current and future payment rails">
-          <div className="identity-core">
-            <span>VERIFIED IDENTITY</span>
-            <strong>alice@domain.com</strong>
-            <i>signed profile</i>
+        <div className="verify-side">
+          <div className="terminal" data-reveal="right" data-tilt="4">
+            <div className="terminal-top"><i /><i /><i /><span>~/satspath</span></div>
+            <pre>
+              <code>
+                <span className="c"># build the reference CLI</span>{"\n"}
+                <span className="p">$</span> cargo build -p satspath-cli{"\n"}
+                <span className="p">$</span> satspath register alice@example.com{"\n"}
+                <span className="p">$</span> satspath show alice@example.com{"\n"}
+                <span className="p">$</span> satspath encode alice@example.com 21000{"\n"}
+                {"\n"}
+                <span className="c"># run the protocol conformance vectors</span>{"\n"}
+                <span className="p">$</span> cargo test -p satspath-conformance{"\n"}
+                <span className="o">SKIP never becomes PASS.</span>
+              </code>
+            </pre>
           </div>
-          {rails.map((rail, index) => (
-            <div className={`rail rail-${index + 1}`} key={rail.name}>
-              <strong>{rail.name}</strong>
-              <i>{rail.status}</i>
-            </div>
+          <div className="invariants">
+            {[
+              ["Signed profiles", "Payment methods bound to an identity key with BIP-340 Schnorr signatures."],
+              ["Fail closed", "Invalid, expired or conflicting data produces no route — never a risky guess."],
+              ["Keys stay home", "Profiles carry public instructions only. Seeds and spending keys never leave the wallet."],
+              ["Transparent log", "Append-only RFC 6962 Merkle log detects split views and rollbacks."],
+            ].map(([t, d], i) => (
+              <article key={t} data-reveal="flip" style={{ "--i": i } as React.CSSProperties}>
+                <h3>{t}</h3>
+                <p>{d}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────────── GUIDES ───────────────── */}
+      <section className="journal" id="journal">
+        <div className="section-head row">
+          <div>
+            <p className="label" data-reveal>[ 07 ] Field guides</p>
+            <h2 data-reveal>Bitcoin payment guides</h2>
+          </div>
+          <p className="muted" data-reveal>Learn how a readable Bitcoin identity lets wallets find, verify and choose a payment method.</p>
+        </div>
+        <div className="guides">
+          {[
+            [guidePaths.identity, "Identity", "What is a Bitcoin payment identity?", "See what a signed profile contains and how a wallet can verify a readable name."],
+            [guidePaths.discovery, "Discovery", "How Bitcoin payment discovery works", "Follow the lookup from a recipient name to verified payment instructions."],
+            [guidePaths.routing, "Routing", "Routing across Lightning, on-chain and Ark", "See how wallet compatibility, payment amount and fees shape the routing decision."],
+          ].map(([href, kicker, title, body], i) => (
+            <a key={href} href={href} className="guide" data-reveal="flip" data-tilt="7" style={{ "--i": i } as React.CSSProperties}>
+              <span className="label">0{i + 1} / {kicker}</span>
+              <h3>{title}</h3>
+              <p>{body}</p>
+              <span className="guide-go">Read guide <span aria-hidden="true">→</span></span>
+            </a>
           ))}
         </div>
-        <p className="rail-caption">
-          Live, preview and roadmap rails are clearly labeled. SatsPath is designed to
-          grow with Bitcoin—not pretend every integration is finished today.
-        </p>
       </section>
 
-      <section className="how section-pad" id="how">
-        <NetworkCanvas />
-        <div className="how-heading">
-          <p className="section-label">THE RESOLUTION</p>
-          <h2>Complex under the hood.<br /><span>One simple action for humans.</span></h2>
+      {/* ───────────────── FINAL ───────────────── */}
+      <section className="final">
+        <p className="label" data-reveal>[ 08 ] The next path</p>
+        <h2 data-reveal>Stop sharing rails.<br /><em>Start sharing identity.</em></h2>
+        <div className="final-actions" data-reveal>
+          <a className="btn btn-accent" href={github} target="_blank" rel="noreferrer">Use the SDK <span className="btn-arrow" aria-hidden="true">↗</span></a>
+          <a className="btn btn-glass" href={docs.implementations} target="_blank" rel="noreferrer">Explore implementations <span aria-hidden="true">→</span></a>
         </div>
-
-        <div className="flow-line" role="list" aria-label="How SatsPath works">
-          <article role="listitem">
-            <span>01</span>
-            <h3>Share an identity</h3>
-            <p>A readable name replaces the ritual of asking which address or rail to use.</p>
-          </article>
-          <article role="listitem">
-            <span>02</span>
-            <h3>Verify the profile</h3>
-            <p>SatsPath resolves public payment methods and checks the owner&apos;s signature.</p>
-          </article>
-          <article role="listitem">
-            <span>03</span>
-            <h3>Choose a path</h3>
-            <p>A compatible route is selected from the receiver&apos;s available methods.</p>
-          </article>
-          <article role="listitem">
-            <span>04</span>
-            <h3>Your wallet pays</h3>
-            <p>SatsPath hands off the result. It never needs your wallet seed or spending keys.</p>
-          </article>
-        </div>
-
-        <div className="resolver-demo">
-          <div className="demo-topline">
-            <span>PATH ROUTER / SAFE PREVIEW</span>
-            <i><b /> REFERENCE POLICY</i>
-          </div>
-          <div className="demo-inputs">
-            <label>
-              <span>RECIPIENT</span>
-              <input value={recipient} onChange={(event) => setRecipient(event.target.value)} aria-label="Recipient identifier" autoComplete="off" />
-            </label>
-            <label>
-              <span>AMOUNT</span>
-              <input value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Payment amount" inputMode="numeric" autoComplete="off" />
-            </label>
-            <button onClick={resolvePath} disabled={resolveState === "resolving"}>
-              {resolveState === "resolving" ? "Routing…" : decision ? "Route again" : "Choose path"}
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
-
-          <div className={`route-result state-${resolveState}${decision ? ` rail-${decision.rail.toLowerCase().replace("-", "")}` : ""}`} aria-live="polite">
-            {resolveState === "idle" && (
-              <div className="idle-message">
-                <span aria-hidden="true" />
-                <p>Change the amount and let the current SatsPath policy choose the path.</p>
-                <small>Try 21,000 or 250,000 sats</small>
-              </div>
-            )}
-            {resolveState === "resolving" && (
-              <div className="scanning">
-                <span>Loading the test receive profile</span><span>Reading live fee conditions when required</span><span>Applying the SatsPath route policy</span>
-              </div>
-            )}
-            {resolveState === "resolved" && decision && (
-              <div className="decision-shell">
-                <div className="decision-path">
-                  <div className="resolved-person">
-                    <span className="avatar">{recipient.trim().charAt(0).toUpperCase()}</span>
-                    <p><b>{recipient.trim().toLowerCase()}</b><small>test profile · LN + on-chain + Ark</small></p>
-                  </div>
-                  <div className="route-laser"><i /><span>policy match</span><i /></div>
-                  <div className="resolved-rail">
-                    <small>PAY USING</small>
-                    <b>{decision.rail}</b>
-                    <span>{decision.amountSats.toLocaleString("en-US")} sats · {decision.eta}</span>
-                  </div>
-                </div>
-                <div className="decision-detail">
-                  <p>{decision.reason}</p>
-                  <div>
-                    <span>REFERENCE ROUTER</span>
-                    {decision.feeRateSatVb !== null && <span>{decision.feeRateSatVb} SAT/VB</span>}
-                    <span>{decision.feeSource === "live" ? "LIVE FEES" : decision.feeSource === "fallback" ? "SAFE FALLBACK" : "NO FEE LOOKUP NEEDED"}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-            {resolveState === "error" && (
-              <div className="route-error"><b>NO ROUTE</b><p>{resolveError}</p></div>
-            )}
-          </div>
-          <p className="demo-disclaimer">Interactive test profile. The route is computed from the current SatsPath reference policy and live network fees when needed. It does not resolve a production identity, create an invoice or move funds.</p>
-        </div>
-      </section>
-
-      <section className="verify section-pad" id="verify">
-        <div className="verify-glow" aria-hidden="true" />
-        <div className="verify-title">
-          <p className="section-label">THE PROOF</p>
-          <h2>DON&apos;T TRUST.<br /><span>VERIFY.</span></h2>
-        </div>
-        <p className="verify-intro">
-          Simplicity without verifiability is just another black box. SatsPath keeps its
-          protocol, assumptions and current limits open for inspection.
-        </p>
-
-        <div className="security-grid">
-          <article><span>⌁</span><h3>Signed profiles</h3><p>Payment methods are bound to an identity key with secp256k1 signatures.</p></article>
-          <article><span>⊘</span><h3>Fail closed</h3><p>An invalid or expired signature produces no route—not a risky best guess.</p></article>
-          <article><span>◌</span><h3>Public data only</h3><p>Profiles expose payment instructions, not wallet seeds or spending keys.</p></article>
-          <article><span>↗</span><h3>Wallet handoff</h3><p>SatsPath resolves and routes. Your wallet remains responsible for payment.</p></article>
-        </div>
-        <div className="verify-actions">
-          <a href={docs.protocol} target="_blank" rel="noreferrer">Read the protocol <span>↗</span></a>
-          <a href={docs.threatModel} target="_blank" rel="noreferrer">Inspect the threat model <span>↗</span></a>
-        </div>
-      </section>
-
-      <section className="journal section-pad" id="journal">
-        <div className="journal-head">
-          <div>
-            <h2>Bitcoin payment guides</h2>
-          </div>
-          <p>Learn how a readable Bitcoin identity lets wallets find, verify and choose a payment method.</p>
-        </div>
-        <div className="article-grid">
-          <a href={guidePaths.identity}>
-            <h3>What is a Bitcoin payment identity?</h3>
-            <p>See what a signed profile contains and how a wallet can verify a readable name.</p>
-            <i>Read guide →</i>
-          </a>
-          <a href={guidePaths.discovery}>
-            <h3>How Bitcoin payment discovery works</h3>
-            <p>Follow the lookup from a recipient name to verified payment instructions.</p>
-            <i>Read guide →</i>
-          </a>
-          <a href={guidePaths.routing}>
-            <h3>Routing across Lightning, on-chain and Ark</h3>
-            <p>See how wallet compatibility, payment amount and fees shape the routing decision.</p>
-            <i>Read guide →</i>
-          </a>
-        </div>
-      </section>
-
-      <section className="final-call">
-        <NetworkCanvas />
-        <div className="final-orbit orbit-one" aria-hidden="true" />
-        <div className="final-orbit orbit-two" aria-hidden="true" />
-        <p className="section-label">THE NEXT PATH</p>
-        <h2>STOP SHARING RAILS.<br /><span>START SHARING IDENTITY.</span></h2>
-        <p>One readable name. Verifiable payment options. Wallet sovereignty intact.</p>
-        <div className="final-actions">
-          <a className="primary-button" href={github} target="_blank" rel="noreferrer">Use the SDK <span>↗</span></a>
-          <a className="text-button" href={docs.implementations} target="_blank" rel="noreferrer">Explore implementations <span>→</span></a>
-        </div>
-        <div className="closing-line">
-          <span>SATSPATH / OPEN PROTOCOL</span>
-          <span>MIT OR APACHE-2.0</span>
-          <a href={github} target="_blank" rel="noreferrer">GITHUB ↗</a>
-        </div>
+        <p className="wordmark" aria-hidden="true">SatsPath</p>
+        <footer className="footer">
+          <span><Mark size={14} /> SatsPath — open protocol</span>
+          <span>MIT or Apache-2.0</span>
+          <a href={docs.quickstart} target="_blank" rel="noreferrer">SDK quickstart ↗</a>
+          <a href={github} target="_blank" rel="noreferrer">GitHub ↗</a>
+        </footer>
       </section>
     </main>
   );

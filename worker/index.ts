@@ -71,6 +71,12 @@ function secureResponse(response: Response, url: URL): Response {
     headers.set("X-Robots-Tag", "noindex");
   }
 
+  if (url.pathname === "/api/network") {
+    // Shared, short-lived cache keeps the homepage pulse cheap for mempool.space.
+    headers.set("Cache-Control", "public, max-age=30");
+    headers.set("X-Robots-Tag", "noindex");
+  }
+
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
